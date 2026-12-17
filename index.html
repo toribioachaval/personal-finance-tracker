@@ -1,38 +1,120 @@
 <!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Saldo · Gastos</title>
-<style>
+<style>html{overflow-anchor:none}
 *{box-sizing:border-box}body{margin:auto;max-width:1100px;background:#f5f6f0;color:#163c35;font:16px/1.5 system-ui;padding:4vw}header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}article{background:white;padding:24px;border-radius:20px;margin:18px 0}button,input,select,label{font:inherit;padding:10px;border:1px solid #ccd8d2;border-radius:10px;background:white;color:inherit;max-width:100%}button,label{cursor:pointer}button:hover,label:hover{background:#d6f5be}h1,h2,p{margin:6px 0 14px}h2{font-size:19px}small,summary{color:#526c63}summary{cursor:pointer}section article{background:#143f38;color:#dafaac;flex:1;margin-bottom:0;font-size:14px}strong{display:block;font-size:clamp(22px,4vw,36px);color:white}form{display:flex;gap:8px}form input{flex:1;min-width:0}button[type=submit]{background:#cbf697}#list .row{border-top:1px solid #eee;padding:12px 0}span{overflow-wrap:anywhere}#list span{flex:1;min-width:145px}i{display:block;height:8px;border-radius:6px;background:#4d9881;margin:6px 0 16px}#reply{margin-top:12px;color:#735116}#reply button{margin:4px}footer{margin:20px 0} 
+#manual{display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:end;gap:14px}
+#manual label{display:block;background:none;border:0;padding:0;font-size:14px;font-weight:600;cursor:default}
+#manual input,#manual select{width:100%;height:46px;font:16px system-ui;min-width:0}
+#manual .amount{display:flex;gap:5px}
+#manual #unit{width:84px}
+#manual button{height:46px;font-weight:600}
+#receipt:not(:empty){display:block;margin-top:12px}
+@media(max-width:900px){#manual{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){#manual{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header><b>◒ &nbsp; SALDO</b><label>＋ Importar CSV<input hidden type=file multiple accept=".csv" id=files></label></header>
 <header style="margin-top:32px"><h1>Gastos</h1><div class=row><label>Desde <input type=date id=start></label><label>Hasta <input type=date id=end></label><button id=today>Este mes</button></div></header>
 <section><article class=row><div>Total del período · EUR<strong id=eur></strong></div>
 <div>1 USD = <input aria-label="Tasa USD a EUR" id=rate inputmode=decimal style="width:95px"> EUR<br><span id=hint></span></div></article></section>
+<article><h2>Agregar gasto</h2>
+<form id=manual>
+<div><label for=amount>Monto</label><div class=amount>
+<input id=amount inputmode=decimal required placeholder="0,00" autocomplete=off>
+<select id=unit aria-label=Moneda><option>EUR</option><option>USD</option></select>
+</div></div>
+<div><label for=kind>Categoría</label><select id=kind required><option value="">Elegí una categoría</option></select></div>
+<div><label for=when>Fecha</label><input id=when type=date required></div>
+<button type=submit>Guardar gasto</button>
+</form><output id=receipt aria-live=polite></output></article>
 <article><h2>Asistente de gastos</h2><form id=ask><input id=phrase required aria-label=Instrucción placeholder="Ayer gasté 15 EUR en taxi"><button type=submit>Revisar →</button></form>
-<small>Probá «La transferencia a Sol fue por el alquiler» o «Cambiá Lidl a Compras». Para otra fecha usá AAAA-MM-DD. Las correcciones buscan en el período visible.</small><div role=status id=reply></div></article>
+<small>Probá «La transferencia a Sol fue por el alquiler» o «Cambiá Lidl a Compras». Probá también «En abril gasté 20 en supermercado». Sin moneda usamos EUR. Los gastos sin día solo se suman si el rango incluye el mes completo. Las correcciones buscan en el período visible.</small><div role=status id=reply></div></article>
 <article><header><h2>Por categoría</h2><small>EUR · todas las cuentas</small>
 </header><div id=bars></div></article>
-<article><h2>Movimientos del período</h2><small>Elegí «Pagos tarjeta Santi» solo para el fondeo. «Transferencia interna» queda fuera de los totales. Revisá las salidas sin clasificar, incluidas en el total.</small><div id=list></div></article>
-<details><summary>Formatos y límites de importación</summary><p>CSV en inglés de Revolut (Completed Date o Started Date, Description, Amount, Currency) y Wise (Date, Description, Amount, Currency). Fechas año-mes-día o día-mes-año. Solo salidas negativas en EUR o USD. Se omiten ingresos y estados distintos de COMPLETED. Revisá conversiones y transferencias internas. Si no hay identificador se compara la fila completa, por lo que dos filas idénticas pueden contarse una sola vez.</p></details>
+<article><h2>Movimientos del período</h2><small>Transferencias propias sin banco identificado: EUR → Revolut (interna), USD → Lead Bank (pago de tarjeta). Usamos la moneda de destino o, si falta, la de origen. «Destino por confirmar» se incluye provisionalmente en el total. Inversiones y retiros cuentan en el total. «Transferencia interna» queda fuera de los totales. Revisá las salidas sin clasificar, incluidas en el total.</small><div id=list></div></article>
+<details><summary>Formatos y límites de importación</summary><p>CSV en inglés de Revolut (Completed Date o Started Date, Description, Amount, Currency) y Wise (Date, Description, Amount, Currency). Fechas año-mes-día o día-mes-año. También se admite historial Wise con Direction, Status, Source currency, Source amount y Finished on o Created on. Se cuentan las salidas OUT o los importes negativos del extracto en EUR o USD. Se excluyen conversiones identificadas por tipo. Se omiten ingresos y estados distintos de COMPLETED. En Wise sumamos la comisión de origen al importe neto. El total incluye inversiones, retiros y transferencias pendientes de clasificar. No descuenta reembolsos. Revisá las transferencias internas. Si no hay identificador se compara la fila completa, por lo que dos filas idénticas pueden contarse una sola vez.</p></details>
 <footer><button id=save>Descargar respaldo</button> <label>Restaurar respaldo<input hidden type=file id=restore accept=".json"></label></footer><small>Historial local en este navegador. Si borrás sus datos o cambiás la ubicación del archivo podés perderlo. El respaldo contiene datos sin cifrar.</small>
 <script>
-const $=id=>document.getElementById(id), key='saldo.v1', cats=['Sin categorizar','Alquiler','Pagos tarjeta Santi','Supermercado','Restaurantes','Transporte','Salud','Compras','Otros','Transferencia interna'], internal=cats.at(-1)
+const $=id=>document.getElementById(id), key='saldo.v1', cats=['Sin categorizar','Alquiler','Pagos tarjeta Santi','Supermercado','Restaurantes','Transporte','Salud','Compras','Otros','Entretenimiento','Cuidado personal','Servicios','Viajes','Efectivo','Familia','Inversiones','Destino por confirmar','Transferencia interna'], internal=cats.at(-1)
 const date=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),money=(n,c)=>(n/100).toLocaleString('es-ES',{style:'currency',currency:c}),norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
-const cat=s=>cats[[/alquiler/,/tarjeta/,/supermercado|lidl|carrefour/,/restaur|cafe|cena|pizza/,/taxi|uber|metro|transporte/,/salud|farmacia/,/compras/,/otros/,/interna/].findIndex(r=>r.test(norm(s)))+1]
+const broker=t=>/\b(?:interactive\s*brok(?:ers?)?|ibkr)\b/i.test(t)
+const withdrawal=t=>/\b(?:atm|cash withdrawal|retiro de efectivo|extraccion de efectivo)\b/.test(norm(t))
+function destination(text){
+ const value=norm(text)
+ const revolut=/\brevolut\b/.test(value)
+ const lead=/\blead[ -]*bank\b/.test(value)
+ if(revolut&&lead)return 'Destino por confirmar'
+ if(revolut)return internal
+ if(lead)return 'Pagos tarjeta Santi'
+ return ''
+}
+const cat=s=>{
+ if(destination(s))return destination(s)
+ if(broker(s)||/inversion/.test(norm(s)))return 'Inversiones'
+ if(withdrawal(s))return 'Efectivo'
+ if(/interna/.test(norm(s)))return internal
+ return cats[[/alquiler/,/tarjeta/,/supermercado|lidl|carrefour/,/restaur|cafe|cena|pizza/,/taxi|uber|metro|transporte/,/salud|farmacia/,/compras/,/otros/].findIndex(r=>r.test(norm(s)))+1]
+}
+const fullName=t=>norm(t).trim().replace(/\s+/g,' ')
+function applyRules(rows){
+ const names=new Set(rows.filter(x=>x.own&&x.bank==='Wise').map(x=>fullName(x.t)).filter(Boolean))
+ for(const x of rows){
+  if(x.edited||x.bank==='Manual')continue
+  const target=x.destination||destination(x.t)
+  if(target){x.k=target;continue}
+  if(![cats[0],'Pagos tarjeta Santi','Destino por confirmar',internal].includes(x.k))continue
+  const recipient=fullName(x.t).match(/^(?:transfer to|to|transferencia a) (.+)$/)
+  if(broker(x.t))x.k='Inversiones'
+  else if(x.atm||withdrawal(x.t))x.k='Efectivo'
+  else if(x.own||(x.bank==='Revolut'&&recipient&&names.has(recipient[1]))){
+   const currency=x.targetCurrency||x.c
+   x.k=currency==='USD'?'Pagos tarjeta Santi':currency==='EUR'?internal:'Destino por confirmar'
+  }
+ }
+ return rows
+}
 let data=[]
 try{data=JSON.parse(localStorage.getItem(key)||'[]')}catch{alert('No se pudo leer el historial. Revisá los permisos de almacenamiento.')}
+applyRules(data)
 function showMonth(d){
  const [y,m]=d.split('-').map(Number)
  $('start').value=d.slice(0,7)+'-01'
  $('end').value=date(new Date(y,m,0))
 }
 showMonth(date(new Date))
-const inRange=d=>d>=$('start').value&&d<=$('end').value
+const months='enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre'.split(' ')
+const isMonth=d=>/^\d{4}-(0[1-9]|1[012])$/.test(d)
+const labelDate=d=>isMonth(d)?months[Number(d.slice(5))-1]+' '+d.slice(0,4)+' (sin día)':d
+function inRange(d){
+ const start=$('start').value,end=$('end').value
+ if(!isMonth(d))return d>=start&&d<=end
+ const [year,month]=d.split('-').map(Number)
+ return start<=d+'-01'&&end>=date(new Date(year,month,0))
+}
 const visible=()=>data.filter(x=>inRange(x.d));
 const msg=s=>$('reply').textContent=s
 function put(parent,tag,t,cls=''){let e=document.createElement(tag);e.textContent=t;e.className=cls;parent.append(e);return e}
 function store(next){try{localStorage.setItem(key,JSON.stringify(next))}catch{alert('No se pudo guardar. Revisá el espacio y los permisos.');return false}data=next;msg('Guardado');draw();return true}
-function change(x,k){store(data.map(y=>x===y?{...x,k}:y))}
-function draw(){
-let rows=visible(),bars=$('bars'),list=$('list');bars.replaceChildren();list.replaceChildren()
+const controls=new WeakMap()
+function change(x,k,fromList=false){
+ const control=controls.get(x)
+ const top=control?.getBoundingClientRect().top
+ const y=window.scrollY
+ const next=data.map(row=>row===x?{...x,k,edited:true}:row)
+ try{localStorage.setItem(key,JSON.stringify(next))}
+ catch{msg('No se pudo guardar. Revisá los permisos del navegador.');return}
+ Object.assign(x,{k,edited:true})
+ if(control)control.value=k
+ msg('Guardado · '+k)
+ draw(true)
+ if(fromList&&control){
+  control.focus({preventScroll:true})
+  window.scrollTo(0,y+control.getBoundingClientRect().top-top)
+ }else{
+  $('phrase').focus({preventScroll:true})
+  window.scrollTo(0,y)
+ }
+}
+function draw(summaryOnly=false){
+let rows=visible(),bars=$('bars'),list=$('list');bars.replaceChildren();if(!summaryOnly)list.replaceChildren()
 const rate=$('rate').value.trim().replace(',','.')
 const valid=/^\d{1,3}(\.\d{1,6})?$/.test(rate)&&Number(rate)>0
 $('hint').textContent=valid?(rate==='0.92'?'Tasa de ejemplo · editable':'Tasa manual para todo el período'):'Ingresá una tasa positiva de hasta 6 decimales'
@@ -61,37 +143,101 @@ else for(const [k,n] of [...totals].sort((a,b)=>b[1]-a[1])){
  put(r,'b',money(n,'EUR')+' · '+Math.round(n*100/sum)+'%')
  put(bars,'i','').style.width=n*100/sum+'%'
 }
+if(summaryOnly)return
 if(!rows.length)put(list,'p','Importá un CSV o escribí tu primer gasto.')
-for(let x of rows.sort((a,b)=>b.d.localeCompare(a.d))){let r=put(list,'div','','row');put(r,'small',x.d+' · '+x.bank);put(r,'span',x.t);put(r,'b',money(euros(x),'EUR')+(x.c==='USD'?' ('+money(x.n,x.c)+')':''));let s=put(r,'select','');s.setAttribute('aria-label','Categoría de '+x.t);cats.forEach(k=>s.add(new Option(k,k)));s.value=x.k;s.onchange=()=>{let k=s.value;s.value=x.k;if(confirm('¿Cambiar a '+k+'?'))change(x,k)}}
+for(let x of rows.sort((a,b)=>b.d.localeCompare(a.d))){let r=put(list,'div','','row');put(r,'small',labelDate(x.d)+' · '+x.bank);put(r,'span',x.t+(x.fee?' · Comisión incluida '+money(x.fee,x.c):''));put(r,'b',money(euros(x),'EUR')+(x.c==='USD'?' ('+money(x.n,x.c)+')':''));let s=put(r,'select','');s.setAttribute('aria-label','Categoría de '+x.t);cats.forEach(k=>s.add(new Option(k,k)));controls.set(x,s);s.value=x.k;s.onchange=()=>{let k=s.value;s.value=x.k;change(x,k,true)}}
 }
 $('rate').value='0.92'
 try{$('rate').value=localStorage.getItem(key+'.rate')||'0.92'}catch{}
 for(const id of ['start','end','rate'])$(id).oninput=()=>{msg('');draw()}
 $('today').onclick=()=>{showMonth(date(new Date));msg('');draw()}
 function validDate(d){return /^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().startsWith(d)}
+$('when').value=date(new Date())
+for(const k of cats){
+ if(k!==internal&&k!=='Destino por confirmar')$('kind').add(new Option(k,k))
+}
+$('manual').oninput=()=>{
+ $('receipt').textContent=''
+ $('amount').setCustomValidity('')
+}
+$('manual').onsubmit=e=>{
+ e.preventDefault()
+ const amount=$('amount'),raw=amount.value.trim()
+ const n=Math.round(Number(raw.replace(',','.'))*100)
+ if(!/^\d+(?:[.,]\d{1,2})?$/.test(raw)||!Number.isSafeInteger(n)||n<=0){
+  amount.setCustomValidity('Ingresá un monto positivo con hasta dos decimales, por ejemplo 20,50.')
+  amount.reportValidity()
+  return
+ }
+ const d=$('when').value,k=$('kind').value,c=$('unit').value
+ if(!validDate(d))return $('receipt').textContent='Revisá la fecha.'
+ const x={d,k,c,n,t:k,bank:'Manual',id:crypto.randomUUID()}
+ const outside=!inRange(d)
+ if(!store([...data,x]))return
+ if(outside){showMonth(d);draw()}
+ msg('')
+ $('receipt').textContent='Guardado · '+money(n,c)+' · '+k+' · '+d+(outside?' · Se muestra el mes del gasto.':'')
+ amount.value=''
+ amount.focus({preventScroll:true})
+}
 $('ask').onsubmit=e=>{
 e.preventDefault();let raw=$('phrase').value.trim(),s=norm(raw)
 const edit=s.match(/^(?:recategoriz(?:a|ar)|categoriz(?:a|ar)|cambi(?:a|ar)|pas(?:a|ar)|mov(?:e|er)|clasific(?:a|ar))\s+(.+)\s+(?:a|como|en)\s+(.+)$/)
-const m=edit||s.match(/^(.+?)\s+(?:fue|era|es|para|como|corresponde a)\s+(.+)$/)||s.match(/^(transferencia .+) por (.+)$/)
+const m=edit||(!/\d/.test(s)||/^transferencia/.test(s))&&s.match(/^(.+?)\s+(?:fue|era|es|para|como|corresponde a)\s+(.+)$/)||s.match(/^(transferencia .+) por (.+)$/)
 if(m){
  const clean=t=>norm(t).replace(/[^a-z0-9]+/g,' ').trim()
  const query=clean(m[1]).replace(/^(?:el |la )?(?:(?:categoria del |categoria de )?gasto (?:de |en |del )?|(?:transferencia|pago) (?:que hice )?a |transferi a )?/,'').trim()
  const target=clean(m[2]).replace(/^(?:la )?categoria /,'')
- const k=cats.find(c=>norm(c)===target)||cat(target)
+ const k=destination(target)||cats.find(c=>norm(c)===target)||cat(target)
  const a=visible().filter(x=>query&&(' '+clean(x.t)+' ').includes(' '+query+' '))
  if(!a.length)return msg('No encontré ese nombre en el período. Probá con la descripción del movimiento.')
  if(k===cats[0]&&target!=='sin categorizar')return msg('Elegí una categoría: '+cats.join(', '))
 
 msg('Elegí el movimiento para confirmar el cambio a '+k+' ')
-for(let x of a)put($('reply'),'button',x.d+' · '+x.bank+' · '+x.t+' · '+money(x.n,x.c)).onclick=()=>change(x,k)
+for(let x of a)put($('reply'),'button',labelDate(x.d)+' · '+x.bank+' · '+x.t+' · '+money(x.n,x.c)).onclick=()=>change(x,k)
 return}
-let day=new Date;if(/\bayer\b/.test(s))day.setDate(day.getDate()-1)
-let d=s.match(/\d{4}-\d\d-\d\d/)?.[0]||date(day),p=raw.replace(d,'').match(/^\s*(?:(?:ayer|hoy|gast[eé]|pagu[eé]|agregar|sumar)\s+)*(\d+(?:[.,]\d{1,2})?)\s*(EUR|USD|€|euros|d[oó]lares)\s+(?:en\s+)?(.+)$/i)
-if(!p||!validDate(d)||!Number(p[1].replace(',','.')))return msg('Usá «Gasté 12,50 EUR en café» o «Recategorizá Lidl como Compras».')
-let x={d,c:/usd|lares/i.test(p[2])?'USD':'EUR',n:Math.round(Number(p[1].replace(',','.'))*100),t:p[3],k:cat(p[3]),bank:'Manual',id:crypto.randomUUID()}
-msg([d,x.t,x.k,money(x.n,x.c)].join(' · '));put($('reply'),'button','Confirmar gasto').onclick=()=>{if(!inRange(d))showMonth(d);if(store([...data,x]))$('phrase').value=''}
+// Extraer datos por separado permite variar el orden de las palabras.
+const day=new Date()
+let d=date(day)
+const monthPattern=new RegExp('\\b(?:(?:en|de|para)\\s+)?(?:el mes de\\s+)?('+months.join('|')+')(?:\\s+(?:de(?:l)?\\s+)?((?:19|20)\\d{2}))?\\b','gi')
+const dates=[...raw.matchAll(monthPattern),...raw.matchAll(/\b(?:ayer|hoy|\d{4}-\d\d-\d\d)\b/gi)]
+if(dates.length>1)return msg('Indicá una sola fecha o mes por gasto.')
+if(dates.length){
+ const [part,name,year]=dates[0]
+ if(name){
+  const month=months.indexOf(norm(name))+1
+  d=(year||day.getFullYear()-Number(month>day.getMonth()+1))+'-'+String(month).padStart(2,'0')
+ }else if(norm(part)==='ayer'){
+  day.setDate(day.getDate()-1)
+  d=date(day)
+ }else if(norm(part)!=='hoy')d=part
+ raw=raw.replace(part,' ')
+}
+if(!validDate(d)&&!isMonth(d))return msg('Revisá la fecha del gasto.')
+const amounts=raw.match(/\d+(?:[.,]\d+)*/g)||[]
+if(amounts.length!==1||!/^\d+(?:[.,]\d{1,2})?$/.test(amounts[0])||/[-−]\s*\d/.test(raw))
+ return msg('Escribí un único importe positivo, sin separador de miles.')
+const n=Math.round(Number(amounts[0].replace(',','.'))*100)
+if(!n||!Number.isSafeInteger(n))return msg('Revisá el importe.')
+raw=raw.replace(amounts[0],' ')
+const currencies=raw.match(/€|\b(?:EUR|euros?|USD|d[oó]lar(?:es)?)\b/gi)||[]
+if(currencies.length>1||/[$£]|\b(?:ARS|GBP|MXN)\b/i.test(raw))return msg('Indicá una sola moneda, EUR o USD.')
+const c=/usd|dolar/.test(norm(currencies[0]||''))?'USD':'EUR'
+if(currencies.length)raw=raw.replace(currencies[0],' ')
+const t=raw.replace(/(?<![a-záéíóúñ])(?:gast[eé]|pagu[eé]|abon[eé]|sum[aá]r?|agreg[aá]r?|a[nñ]ad[ií]r?|anot[aá]r?|registr[aá]r?|otro|m[aá]s|extra|adicional(?:es)?|por favor)(?![a-záéíóúñ])/gi,' ')
+ .replace(/[,;:!.]+/g,' ').replace(/\s+/g,' ').trim()
+ .replace(/^(?:(?:yo|me|un|gasto|en|de|del|por|para|al|el|la)\s+)+/i,'')
+ .replace(/\s+(?:en|por|de|del|al|para)$/i,'').trim()
+if(!t||/^(en|por|de|del|al|para)$/i.test(t))return msg('¿En qué gastaste? Probá «En abril gasté 800 más de alquiler».')
+const x={d,c,n,t,k:cat(t),bank:'Manual',id:crypto.randomUUID()}
+msg(['Sumar gasto',labelDate(d),x.t,x.k,money(x.n,x.c)].join(' · '));put($('reply'),'button','Confirmar gasto').onclick=()=>{if(!inRange(d))showMonth(d);if(store([...data,x]))$('phrase').value=''}
 }
 $('phrase').oninput=()=>msg('')
+const wiseCategories=new Map(Object.entries({
+ 'groceries':'Supermercado','eating out':'Restaurantes','transport':'Transporte',
+ 'shopping':'Compras','entertainment':'Entretenimiento','personal care':'Cuidado personal',
+ 'bills':'Servicios','trips':'Viajes','cash':'Efectivo','family':'Familia','investments':'Inversiones'
+}))
 function csv(s){
 let sep=s.split('\n')[0].includes(';')?';':',',out=[],row=[],q=false,v=''
 for(let i=0;i<=s.length;i++){let ch=s[i]??'\n'
@@ -102,27 +248,90 @@ if(q)throw Error('Comillas incompletas')
 return out}
 $('files').onchange=async e=>{
 let files=[...e.target.files];e.target.value=''
-let next=[...data],ids=new Set(data.map(x=>x.id)),skip=0,dup=0,last=''
+let rejected=0,first='',selfCount=0
+let updated=0
+let next=data.map(x=>({...x}))
+const existing=new Map(next.map(x=>[x.id,x]))
+let ids=new Set(data.map(x=>x.id)),skip=0,dup=0,last=''
 try{for(let file of files){
 let rows=csv(await file.text()),h=rows.shift()?.map(norm)||[]
-let bank=h.includes('started date')||h.includes('completed date')?'Revolut':'Wise'
-if(!['amount','currency','description'].every(k=>h.includes(k))||bank==='Wise'&&!h.includes('date'))throw Error(file.name+' · Revisá los encabezados en Formatos.')
+const history=['direction','source currency','status'].every(k=>h.includes(k))
+let bank=history?'Wise':h.includes('started date')||h.includes('completed date')?'Revolut':'Wise'
+const supported=history
+ ? ['source amount','source amount (after fees)','source amount (before fees)'].some(k=>h.includes(k)) && ['finished on','created on'].some(k=>h.includes(k))
+ : ['amount','currency','description'].every(k=>h.includes(k)) && (bank==='Revolut'||h.includes('date'))
+if(!supported)throw Error(file.name+' · Revisá los encabezados en Formatos.')
 for(let r of rows){
-let get=k=>r[h.indexOf(k)]||'',c=get('currency'),a=get('amount'),amount=Number(a.replace(/^(-?\d{1,3})(,\d{3})+(?=\.)/,z=>z.replaceAll(',','')).replace(',','.'))
-let d=(get('completed date')||get('started date')||get('date')).split(/[ T]/)[0].replaceAll('/','-').replace(/^(\d\d)-(\d\d)-(\d{4})$/,'$3-$2-$1')
-if(r.length!==h.length||!validDate(d)||!Number.isFinite(amount)||amount>=0||!['EUR','USD'].includes(c)||get('state')&&get('state').toUpperCase()!=='COMPLETED'){skip++;continue}
-let id=bank+c+(get('wise id')||get('transferwise id')||get('transaction id')||JSON.stringify(r))
-if(ids.has(id)){dup++;continue}ids.add(id)
-let t=get('description')||get('payee name')||'Sin descripción'
-next.push({d,c,t,n:Math.round(-amount*100),bank,id,k:/transfer/i.test(t+get('type'))?cats[0]:cat(t)})
+const get=k=>r[h.indexOf(k)]||''
+const status=(get('state')||get('status')).toUpperCase()
+const direction=get('direction').toUpperCase()
+const type=(get('type')||get('transaction type')).toUpperCase()
+if((history && (!['OUT','OUTGOING','DEBIT'].includes(direction)||!status)) ||
+   (status && status!=='COMPLETED') ||
+   /^(EXCHANGE|CURRENCY EXCHANGE|CONVERSION|BALANCE_CONVERSION|TOPUP|TOP UP)$/.test(type)){
+ skip++;continue
+}
+const c=(history?get('source currency'):get('currency')).toUpperCase()
+const raw=history?(get('source amount (before fees)')||get('source amount')||get('source amount (after fees)')):get('amount')
+const decimal=raw.replace(/^(-?\d{1,3})(,\d{3})+(?=\.)/,z=>z.replaceAll(',','')).replace(',','.')
+const amount=/^[+-]?\d+(\.\d{1,2})?$/.test(decimal)?Number(decimal):NaN
+const stamp=history?(get('finished on')||get('created on')):(get('completed date')||get('started date')||get('date'))
+const d=stamp.split(/[ T]/)[0].replaceAll('/','-').replace(/^(\d\d)-(\d\d)-(\d{4})$/,'$3-$2-$1')
+if(r.length!==h.length||!validDate(d)||!Number.isFinite(amount)||!['EUR','USD'].includes(c)){rejected++;continue}
+if(!amount||(!history&&amount>0)){skip++;continue}
+// Las compras financiadas en dos monedas comparten el ID.
+let id=bank+c+(get('wise id')||get('transferwise id')||get('transaction id')||get('id')||JSON.stringify(r))
+
+let t=get('description')||get('payee name')||get('target name')||get('reference')||'Sin descripción'
+const transfer=history?/^transfer/i.test(get('id'))||type==='TRANSFER':/transfer/i.test(type+' '+t)
+const own=Boolean(history && transfer && get('source name') &&
+ fullName(get('source name'))===fullName(get('target name')))
+const atm=type==='ATM'||norm(get('category'))==='cash'
+const bankRule=destination(get('target bank')||get('recipient bank')||get('destination bank'))||
+ destination(get('target name')||get('payee name')||t)||
+ (transfer?destination(get('reference')):'')
+const targetCurrency=get('target currency').toUpperCase()
+if(ids.has(id)){
+ dup++
+ const old=existing.get(id)
+ if(old&&!old.edited&&own&&(!old.own||(!old.targetCurrency&&targetCurrency)||(!old.destination&&bankRule))){
+  old.own=true
+  old.targetCurrency ||= targetCurrency
+  old.destination ||= bankRule
+  updated++
+ }
+ continue
+}
+const k=bankRule|| (broker(t)?'Inversiones':atm?'Efectivo':transfer?cats[0]:wiseCategories.get(norm(get('category')))||cat(t))
+// Solo reconstruir el débito si el importe viene neto de la comisión de origen.
+let fee=0
+if(history&&!get('source amount (before fees)')&&!get('source amount')&&get('source fee amount')){
+ const value=get('source fee amount').replace(',','.')
+ if(!/^\d+(\.\d{1,2})?$/.test(value)||(Number(value)&&get('source fee currency').toUpperCase()!==c)){
+  rejected++;continue
+ }
+ fee=Math.round(Number(value)*100)
+}
+ids.add(id)
+
+next.push({d,c,t,n:Math.round(Math.abs(amount)*100)+fee,bank,id,k,own,fee,atm,targetCurrency,destination:bankRule})
+if(!first||d<first)first=d
 if(d>last)last=d
 }}}catch(err){return msg(err.message)}
-let n=next.length-data.length,report=n+' gastos nuevos · '+dup+' duplicados · '+skip+' filas omitidas'
-if(n&&confirm(report+'. ¿Importar?')){showMonth(last);if(store(next))msg(report)}
+next=applyRules(next)
+selfCount=next.slice(data.length).filter(x=>x.k==='Pagos tarjeta Santi').length
+let n=next.length-data.length,report=n+' salidas nuevas · '+dup+' duplicadas · '+skip+' excluidas · '+rejected+' con errores · '+selfCount+' pagos de tarjeta'
+if(updated)report+=' · '+updated+' destinos actualizados'
+if((n||updated)&&confirm(report+'. ¿Importar?')){
+ if(store(next)){
+  if(n){$('start').value=first;$('end').value=last;draw()}
+  msg(report)
+ }
+}
 else msg('Sin cambios. '+report)
 }
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='saldo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
-$('restore').onchange=async e=>{try{let a=JSON.parse(await e.target.files[0].text());if(!Array.isArray(a)||!a.length||!a.every(x=>['d','id','bank','t'].every(k=>typeof x[k]==='string')&&validDate(x.d)&&cats.includes(x.k)&&Number.isSafeInteger(x.n)&&x.n>0&&['EUR','USD'].includes(x.c)))throw Error()
-if(confirm('¿Reemplazar todo el historial por '+a.length+' registros?'))store(a)}catch{msg('Respaldo inválido')}e.target.value=''}
+$('restore').onchange=async e=>{try{let a=JSON.parse(await e.target.files[0].text());if(!Array.isArray(a)||!a.length||!a.every(x=>['d','id','bank','t'].every(k=>typeof x[k]==='string')&&(validDate(x.d)||isMonth(x.d))&&cats.includes(x.k)&&Number.isSafeInteger(x.n)&&x.n>0&&['EUR','USD'].includes(x.c)))throw Error()
+if(confirm('¿Reemplazar todo el historial por '+a.length+' registros?'))store(applyRules(a))}catch{msg('Respaldo inválido')}e.target.value=''}
 draw()
 </script></html>
