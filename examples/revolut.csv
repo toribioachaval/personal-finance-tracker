@@ -1,0 +1,3 @@
+Type,Started Date,Completed Date,Description,Amount,Currency,State
+TRANSFER,2026-03-01,2026-03-01,Transferencia a Sol,-800,EUR,COMPLETED
+CARD_PAYMENT,2026-02-01,2026-02-01,Uber,-20,EUR,COMPLETED
