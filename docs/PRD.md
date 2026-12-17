@@ -11,3 +11,7 @@ Importar dos extractos de ejemplo dos veces. Comprobar que los totales no se dup
 El formulario guarda en un clic un monto positivo con hasta dos decimales, categoría y fecha. Propone EUR y hoy. Admite USD. Si el gasto queda fuera del rango visible, muestra su mes.
 
 El asistente propone un movimiento antes de guardarlo. Si solo se indica un mes, utiliza su ocurrencia más reciente salvo que se especifique el año. El gasto queda sin día y solo se suma en rangos que cubren el mes completo. «800 más» agrega otro gasto. Los reembolsos siguen excluidos.
+
+## Interpretación opcional con IA
+
+El usuario elige cuándo enviar una frase a OpenAI. El servidor valida la respuesta estructurada y el navegador busca coincidencias en el período visible. Las acciones disponibles son proponer un alta, proponer una recategorización o pedir aclaración. No se permiten operaciones masivas. Sin coincidencias o ante una respuesta incompleta, se conserva el historial sin cambios. La edición posterior del texto invalida cualquier propuesta anterior. El formulario y las reglas locales funcionan sin acceso a la API.

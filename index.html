@@ -10,6 +10,9 @@
 #receipt:not(:empty){display:block;margin-top:12px}
 @media(max-width:900px){#manual{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){#manual{grid-template-columns:minmax(0,1fr)}}
+#aiPanel{margin-top:12px;border-top:1px solid #dde6df;padding-top:12px}
+#ai{margin-right:8px;background:#e6f6ee}
+#ai:disabled{cursor:wait;opacity:.6}
 </style>
 <header><b>◒ &nbsp; SALDO</b><label>＋ Importar CSV<input hidden type=file multiple accept=".csv" id=files></label></header>
 <header style="margin-top:32px"><h1>Gastos</h1><div class=row><label>Desde <input type=date id=start></label><label>Hasta <input type=date id=end></label><button id=today>Este mes</button></div></header>
@@ -26,14 +29,18 @@
 <button type=submit>Guardar gasto</button>
 </form><output id=receipt aria-live=polite></output></article>
 <article><h2>Asistente de gastos</h2><form id=ask><input id=phrase required aria-label=Instrucción placeholder="Ayer gasté 15 EUR en taxi"><button type=submit>Revisar →</button></form>
-<small>Probá «La transferencia a Sol fue por el alquiler» o «Cambiá Lidl a Compras». Probá también «En abril gasté 20 en supermercado». Sin moneda usamos EUR. Los gastos sin día solo se suman si el rango incluye el mes completo. Las correcciones buscan en el período visible.</small><div role=status id=reply></div></article>
+<small>Probá «La transferencia a Sol fue por el alquiler» o «Cambiá Lidl a Compras». Probá también «En abril gasté 20 en supermercado». Sin moneda usamos EUR. Los gastos sin día solo se suman si el rango incluye el mes completo. Las correcciones buscan en el período visible.</small><div id=aiPanel hidden>
+<button type=button id=ai>Interpretar con OpenAI</button>
+<small id=privacy>Este botón envía la frase a OpenAI y consume saldo de API. Omití datos sensibles. «Revisar» funciona en tu navegador.</small>
+</div><div role=status id=reply></div></article>
 <article><header><h2>Por categoría</h2><small>EUR · todas las cuentas</small>
 </header><div id=bars></div></article>
 <article><h2>Movimientos del período</h2><small>Transferencias propias sin banco identificado: EUR → Revolut (interna), USD → Lead Bank (pago de tarjeta). Usamos la moneda de destino o, si falta, la de origen. «Destino por confirmar» se incluye provisionalmente en el total. Inversiones y retiros cuentan en el total. «Transferencia interna» queda fuera de los totales. Revisá las salidas sin clasificar, incluidas en el total.</small><div id=list></div></article>
 <details><summary>Formatos y límites de importación</summary><p>CSV en inglés de Revolut (Completed Date o Started Date, Description, Amount, Currency) y Wise (Date, Description, Amount, Currency). Fechas año-mes-día o día-mes-año. También se admite historial Wise con Direction, Status, Source currency, Source amount y Finished on o Created on. Se cuentan las salidas OUT o los importes negativos del extracto en EUR o USD. Se excluyen conversiones identificadas por tipo. Se omiten ingresos y estados distintos de COMPLETED. En Wise sumamos la comisión de origen al importe neto. El total incluye inversiones, retiros y transferencias pendientes de clasificar. No descuenta reembolsos. Revisá las transferencias internas. Si no hay identificador se compara la fila completa, por lo que dos filas idénticas pueden contarse una sola vez.</p></details>
 <footer><button id=save>Descargar respaldo</button> <label>Restaurar respaldo<input hidden type=file id=restore accept=".json"></label></footer><small>Historial local en este navegador. Si borrás sus datos o cambiás la ubicación del archivo podés perderlo. El respaldo contiene datos sin cifrar.</small>
+<script id="categories" type="application/json">["Sin categorizar", "Alquiler", "Pagos tarjeta Santi", "Supermercado", "Restaurantes", "Transporte", "Salud", "Compras", "Otros", "Entretenimiento", "Cuidado personal", "Servicios", "Viajes", "Efectivo", "Familia", "Inversiones", "Destino por confirmar", "Transferencia interna"]</script>
 <script>
-const $=id=>document.getElementById(id), key='saldo.v1', cats=['Sin categorizar','Alquiler','Pagos tarjeta Santi','Supermercado','Restaurantes','Transporte','Salud','Compras','Otros','Entretenimiento','Cuidado personal','Servicios','Viajes','Efectivo','Familia','Inversiones','Destino por confirmar','Transferencia interna'], internal=cats.at(-1)
+const $=id=>document.getElementById(id), key='saldo.v1', cats=JSON.parse($('categories').textContent), internal=cats.at(-1)
 const date=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),money=(n,c)=>(n/100).toLocaleString('es-ES',{style:'currency',currency:c}),norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const broker=t=>/\b(?:interactive\s*brok(?:ers?)?|ibkr)\b/i.test(t)
 const withdrawal=t=>/\b(?:atm|cash withdrawal|retiro de efectivo|extraccion de efectivo)\b/.test(norm(t))
@@ -90,7 +97,11 @@ function inRange(d){
  return start<=d+'-01'&&end>=date(new Date(year,month,0))
 }
 const visible=()=>data.filter(x=>inRange(x.d));
-const msg=s=>$('reply').textContent=s
+let revision=0
+function msg(s){
+ revision++
+ $('reply').textContent=s
+}
 function put(parent,tag,t,cls=''){let e=document.createElement(tag);e.textContent=t;e.className=cls;parent.append(e);return e}
 function store(next){try{localStorage.setItem(key,JSON.stringify(next))}catch{alert('No se pudo guardar. Revisá el espacio y los permisos.');return false}data=next;msg('Guardado');draw();return true}
 const controls=new WeakMap()
@@ -230,9 +241,76 @@ const t=raw.replace(/(?<![a-záéíóúñ])(?:gast[eé]|pagu[eé]|abon[eé]|sum[
  .replace(/\s+(?:en|por|de|del|al|para)$/i,'').trim()
 if(!t||/^(en|por|de|del|al|para)$/i.test(t))return msg('¿En qué gastaste? Probá «En abril gasté 800 más de alquiler».')
 const x={d,c,n,t,k:cat(t),bank:'Manual',id:crypto.randomUUID()}
-msg(['Sumar gasto',labelDate(d),x.t,x.k,money(x.n,x.c)].join(' · '));put($('reply'),'button','Confirmar gasto').onclick=()=>{if(!inRange(d))showMonth(d);if(store([...data,x]))$('phrase').value=''}
+previewExpense(x)
+}
+function previewExpense(x){
+ const {d,t,k,n,c}=x
+ msg(['Sumar gasto',labelDate(d),t,k,money(n,c)].join(' · '))
+ put($('reply'),'button','Confirmar gasto').onclick=()=>{
+  const outside=!inRange(d)
+  if(store([...data,x])){
+   if(outside){showMonth(d);draw()}
+   $('phrase').value=''
+  }
+ }
+ put($('reply'),'button','Cancelar').onclick=()=>msg('')
 }
 $('phrase').oninput=()=>msg('')
+
+// La lista de movimientos solo se consulta en el navegador.
+function reviewProposal(p){
+ if(!p||p.action==='clarify')return msg('Necesito más detalle. Indicá un gasto o una corrección por vez.')
+ const {date:d,description:t,category:k,currency:c}=p
+ const n=Math.round(p.amount*100)
+ if(!cats.includes(k)||!['EUR','USD'].includes(c)||!t.trim()||
+    (d&&!isMonth(d)&&!validDate(d)))return msg('Propuesta inválida. Revisá la frase.')
+ if(p.action==='add'&&d&&Number.isSafeInteger(n)&&n>0){
+  previewExpense({d,c,n,t,k,bank:'Manual',id:crypto.randomUUID()})
+  return
+ }
+ if(p.action!=='recategorize')return msg('Revisá la fecha y el monto.')
+ const clean=value=>' '+norm(value).replace(/[^a-z0-9]+/g,' ').trim()+' '
+ const query=clean(t)
+ const matches=visible().filter(x=>query.trim()&&clean(x.t).includes(query)&&
+  (!d||x.d.startsWith(d))&&(p.amount===null||(x.n===n&&x.c===c)))
+ if(!matches.length)return msg('Sin coincidencias. Revisá la descripción y las fechas seleccionadas.')
+ if(matches.length>20)return msg('Hay más de 20 coincidencias. Precisá el nombre o acotá las fechas.')
+ msg('Elegí un movimiento para confirmar el cambio a '+k+' ')
+ for(const x of matches){
+  const label=[labelDate(x.d),x.bank,x.t,money(x.n,x.c),x.k+' → '+k].join(' · ')
+  put($('reply'),'button',label).onclick=()=>change(x,k)
+ }
+ put($('reply'),'button','Cancelar').onclick=()=>msg('')
+}
+if(location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname)&&location.port==='3141'){
+ fetch('/api/status').then(r=>r.json()).then(status=>{
+  $('aiPanel').hidden=false
+  if(!status.enabled){
+   $('ai').hidden=true
+   $('privacy').textContent='Modo local · Para activar OpenAI, configurá la clave en el servidor y reinicialo.'
+  }
+ }).catch(()=>{})
+}
+$('ai').onclick=async()=>{
+ const phrase=$('phrase').value.trim()
+ if(!phrase||phrase.length>500)return msg('Escribí entre 1 y 500 caracteres.')
+ msg('Interpretando la frase…')
+ const version=revision
+ $('ai').disabled=true
+ try{
+  const res=await fetch('/api/interpret',{method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({phrase}),signal:AbortSignal.timeout(23000)})
+  const result=await res.json()
+  if(version!==revision)return
+  if(!res.ok){
+   const reasons={credentials:'Revisá la clave de API.',limit:'Revisá el límite de uso o esperá un minuto.',invalid:'Reformulá la frase.'}
+   return msg((reasons[result.error]||'OpenAI no está disponible.')+' Podés usar Revisar o el formulario.')
+  }
+  reviewProposal(result.proposal)
+ }catch{
+  if(version===revision)msg('No se pudo interpretar. Usá Revisar o el formulario manual.')
+ }finally{$('ai').disabled=false}
+}
 const wiseCategories=new Map(Object.entries({
  'groceries':'Supermercado','eating out':'Restaurantes','transport':'Transporte',
  'shopping':'Compras','entertainment':'Entretenimiento','personal care':'Cuidado personal',
