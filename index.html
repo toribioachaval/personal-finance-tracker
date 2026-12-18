@@ -58,7 +58,7 @@ const cat=s=>{
  if(broker(s)||/inversion/.test(norm(s)))return 'Inversiones'
  if(withdrawal(s))return 'Efectivo'
  if(/interna/.test(norm(s)))return internal
- return cats[[/alquiler/,/tarjeta/,/supermercado|lidl|carrefour/,/restaur|cafe|cena|pizza/,/taxi|uber|metro|transporte/,/salud|farmacia/,/compras/,/otros/].findIndex(r=>r.test(norm(s)))+1]
+ return cats[[/alquiler/,/tarjeta/,/supermercado|lidl|carrefour/,/restaur|cafe|cena|pizza/,/taxi|uber|metro|transporte/,/salud|farmacia|dentista|odontolog/,/compras/,/otros/].findIndex(r=>r.test(norm(s)))+1]
 }
 const fullName=t=>norm(t).trim().replace(/\s+/g,' ')
 function applyRules(rows){
@@ -193,6 +193,10 @@ $('manual').onsubmit=e=>{
 }
 $('ask').onsubmit=e=>{
 e.preventDefault();let raw=$('phrase').value.trim(),s=norm(raw)
+if(/[¿?]/.test(s)||/^(cuanto|cuantos|cuanta|cuantas|cuando|donde|que|como|quien)\b/.test(s))
+ return msg('Para consultar gastos, usá el rango de fechas y el desglose por categoría.')
+if(/\b(borra\w*|elimina\w*|quita\w*|anula\w*|cancel\w*|deshacer|no)\b/.test(s))
+ return msg('No hay cambios. Para registrar un gasto indicá solo el importe y el concepto.')
 const edit=s.match(/^(?:recategoriz(?:a|ar)|categoriz(?:a|ar)|cambi(?:a|ar)|pas(?:a|ar)|mov(?:e|er)|clasific(?:a|ar))\s+(.+)\s+(?:a|como|en)\s+(.+)$/)
 const m=edit||(!/\d/.test(s)||/^transferencia/.test(s))&&s.match(/^(.+?)\s+(?:fue|era|es|para|como|corresponde a)\s+(.+)$/)||s.match(/^(transferencia .+) por (.+)$/)
 if(m){
@@ -211,13 +215,16 @@ return}
 const day=new Date()
 let d=date(day)
 const monthPattern=new RegExp('\\b(?:(?:en|de|para)\\s+)?(?:el mes de\\s+)?('+months.join('|')+')(?:\\s+(?:de(?:l)?\\s+)?((?:19|20)\\d{2}))?\\b','gi')
-const dates=[...raw.matchAll(monthPattern),...raw.matchAll(/\b(?:ayer|hoy|\d{4}-\d\d-\d\d)\b/gi)]
+const dates=[...raw.matchAll(monthPattern),...raw.matchAll(/\b(?:ayer|hoy|(?:el\s+)?mes\s+(?:pasado|anterior)|este\s+mes|\d{4}-\d\d-\d\d)\b/gi)]
 if(dates.length>1)return msg('Indicá una sola fecha o mes por gasto.')
 if(dates.length){
  const [part,name,year]=dates[0]
  if(name){
   const month=months.indexOf(norm(name))+1
   d=(year||day.getFullYear()-Number(month>day.getMonth()+1))+'-'+String(month).padStart(2,'0')
+ }else if(/mes/i.test(part)){
+  const offset=/pasado|anterior/i.test(part)?1:0
+  d=date(new Date(day.getFullYear(),day.getMonth()-offset,1)).slice(0,7)
  }else if(norm(part)==='ayer'){
   day.setDate(day.getDate()-1)
   d=date(day)
@@ -235,7 +242,9 @@ const currencies=raw.match(/€|\b(?:EUR|euros?|USD|d[oó]lar(?:es)?)\b/gi)||[]
 if(currencies.length>1||/[$£]|\b(?:ARS|GBP|MXN)\b/i.test(raw))return msg('Indicá una sola moneda, EUR o USD.')
 const c=/usd|dolar/.test(norm(currencies[0]||''))?'USD':'EUR'
 if(currencies.length)raw=raw.replace(currencies[0],' ')
-const t=raw.replace(/(?<![a-záéíóúñ])(?:gast[eé]|pagu[eé]|abon[eé]|sum[aá]r?|agreg[aá]r?|a[nñ]ad[ií]r?|anot[aá]r?|registr[aá]r?|otro|m[aá]s|extra|adicional(?:es)?|por favor)(?![a-záéíóúñ])/gi,' ')
+const t=raw.replace(/^me olvid[eé] de (?:incluir|agregar|sumar) (?:los |las )?/i,'')
+ .replace(/\bque le pagu[eé] (?:al?|a la)\s+/gi,' ')
+ .replace(/(?<![a-záéíóúñ])(?:gast[eé]|pagu[eé]|abon[eé]|sum[aá]r?|agreg[aá]r?|a[nñ]ad[ií]r?|anot[aá]r?|registr[aá]r?|otro|m[aá]s|extra|adicional(?:es)?|por favor)(?![a-záéíóúñ])/gi,' ')
  .replace(/[,;:!.]+/g,' ').replace(/\s+/g,' ').trim()
  .replace(/^(?:(?:yo|me|un|gasto|en|de|del|por|para|al|el|la)\s+)+/i,'')
  .replace(/\s+(?:en|por|de|del|al|para)$/i,'').trim()

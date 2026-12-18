@@ -1,0 +1,12 @@
+[
+  ["Ayer gasté 20 en supermercado", {"action":"add","amount":20,"currency":"EUR","category":"Supermercado","date":"2026-02-28"}],
+  ["En abril gasté 800 mas de alquiler", {"action":"add","amount":800,"currency":"EUR","category":"Alquiler","date":"2025-04"}],
+  ["Me olvidé de incluir los 300 euros que le pagué al dentista el mes pasado", {"action":"add","amount":300,"currency":"EUR","category":"Salud","date":"2026-02"}],
+  ["Hoy pagué 12,50 USD por un taxi", {"action":"add","amount":12.5,"currency":"USD","category":"Transporte","date":"2026-03-01"}],
+  ["La transferencia que hice a Sol fue por el alquiler", {"action":"recategorize","description":"Sol","category":"Alquiler","date":"","amount":null}],
+  ["Cambiá Lidl a Compras", {"action":"recategorize","description":"Lidl","category":"Compras","date":"","amount":null}],
+  ["Gasté 30 en taxi y 12 en café", {"action":"clarify"}],
+  ["Borrá el gasto de 50 euros de ayer", {"action":"clarify"}],
+  ["¿Gasté 40 en restaurantes ayer?", {"action":"clarify"}],
+  ["Gasté 80 GBP en supermercado", {"action":"clarify"}]
+]

@@ -46,3 +46,11 @@ El servidor solo escucha en la computadora local. Carece de autenticación de us
 ## Pruebas
 
 Ejecutá `node --test` desde la carpeta principal. Las pruebas usan respuestas simuladas y no requieren una clave. Para comprobar la interfaz de forma opcional, usá Python con Playwright y Chromium instalados y ejecutá `python tests/browser.py` con el puerto 3141 libre. Playwright controla un navegador aislado para simular interacciones de usuario. La prueba inicia su propio servidor sin clave y simula las respuestas de IA.
+
+## Evaluar las frases del asistente
+
+Los diez ejemplos ficticios de `eval/cases.json` usan el 1 de marzo de 2026 como referencia. Así «ayer» siempre significa 28 de febrero y «en abril» hace referencia a abril de 2025. Son casos de regresión para detectar errores conocidos. La puntuación no estima el rendimiento con frases nuevas.
+
+- **Modo local.** Ejecutá `python tests/evaluate_local.py` con los mismos requisitos de navegador que la prueba anterior. Se confirma cada propuesta en un perfil temporal. Para altas se comprueban fecha, importe, moneda y categoría. Para correcciones se comprueba qué movimiento cambia. En los casos ambiguos o fuera de alcance se espera un mensaje sin una acción disponible.
+- **OpenAI, opcional y de pago.** Con la clave configurada en .env, ejecutá `node --env-file=.env eval/openai.mjs --live`. Realiza hasta diez solicitudes con las frases del archivo, sin leer el historial del navegador ni guardar gastos. Usá solo ejemplos ficticios. Sin la opción --live o sin clave, no hace llamadas. Para probar solamente el servidor con respuestas simuladas, usá `node --test`.
+- **Diagnóstico.** El número de cada caso corresponde a su posición en el archivo. Compará los campos indicados con el resultado esperado. La evaluación de OpenAI revisa la propuesta antes de confirmar, incluida la descripción de búsqueda para recategorizar. Si se interrumpe por un error del proveedor, el resultado es incompleto.
