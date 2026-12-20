@@ -24,6 +24,12 @@ Los respaldos y el almacenamiento local están sin cifrar. Pueden incluir filas 
 
 **Revisar** interpreta reglas locales. **Interpretar con OpenAI** aparece en el servidor local al configurar una clave. Solo usa la API al pulsarlo. Cada solicitud puede tener coste, independiente de ChatGPT. El servidor limita las solicitudes a diez por minuto. No es un límite de gasto. Consultá [precios](https://openai.com/api/pricing/) y configurá alertas de uso antes de activarlo.
 
+### Inicio por sesión
+
+Con Node.js 22 o 24 instalado, ejecutá `node iniciar.mjs` en la carpeta del proyecto. Pegá la clave en la terminal cuando se indique y pulsá Enter. La entrada permanece oculta. La aplicación no escribe la clave en disco. Abrí http://127.0.0.1:3141 y usá **Interpretar con OpenAI** para una primera prueba con una frase ficticia. Se cobra la llamada aunque canceles la propuesta. Pulsá Ctrl+C en la terminal para finalizar. Para usar solo las reglas locales, pulsá Enter sin clave.
+
+### Configuración persistente opcional
+
 1. Obtené una clave de proyecto en [OpenAI](https://platform.openai.com/api-keys). No la envíes al chat.
 2. Detené el servidor y creá un archivo local llamado `.env` junto a `server.mjs`. Es un archivo de texto para configuración privada. Escribí una línea con `OPENAI_API_KEY=` seguida de tu clave. Git ignora ese archivo. No lo compartas.
 3. Ejecutá `node --env-file=.env server.mjs` y recargá la página. Para volver al modo local, detené el servidor y ejecutá `node server.mjs` sin una clave en el entorno.
