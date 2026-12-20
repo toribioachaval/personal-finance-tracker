@@ -1,0 +1,12 @@
+[
+  ["Anteayer gasté 15 euros en un taxi", {"action":"add","amount":15,"currency":"EUR","category":"Transporte","date":"2026-02-27"}],
+  ["Sumá 800 € al alquiler de abril de 2024", {"action":"add","amount":800,"currency":"EUR","category":"Alquiler","date":"2024-04"}],
+  ["Anotá 8,25 dólares en la farmacia", {"action":"add","amount":8.25,"currency":"USD","category":"Salud","date":"2026-03-01"}],
+  ["Registrá 100 USD de fondeo a Revolut", {"action":"add","amount":100,"currency":"USD","category":"Transferencia interna","date":"2026-03-01"}],
+  ["Lo de Lidl fue supermercado", {"action":"recategorize","description":"Lidl","category":"Supermercado","date":"","amount":null}],
+  ["Pasá Sol a Alquiler", {"action":"recategorize","description":"Sol","category":"Alquiler","date":"","amount":null}],
+  ["No agregues los 25 de taxi", {"action":"clarify"}],
+  ["Anotá 40 pesos de supermercado", {"action":"clarify"}],
+  ["Devolvieron 15 euros del taxi", {"action":"clarify"}],
+  ["Gasté 20 o 30 en el súper", {"action":"clarify"}]
+]

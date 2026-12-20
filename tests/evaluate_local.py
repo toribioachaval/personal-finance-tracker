@@ -1,12 +1,15 @@
 """Comprueba el resultado de confirmar cada propuesta en un perfil desechable."""
 from datetime import datetime, timezone
 import json
+from statistics import median
 from pathlib import Path
 import shutil
 from playwright.sync_api import sync_playwright
 from local_server import local_server
 
 cases = json.loads((Path(__file__).resolve().parents[1]/'eval/cases.json').read_text())
+cases += json.loads((Path(__file__).resolve().parents[1]/'eval/variants.json').read_text())
+times = []
 passed = 0
 with local_server(), sync_playwright() as w:
     browser = w.chromium.launch(executable_path=shutil.which('chromium'))
@@ -20,7 +23,11 @@ with local_server(), sync_playwright() as w:
         ))""")
         page.reload()
         page.fill('#phrase',phrase)
-        page.click('#ask button')
+        times.append(page.evaluate('''() => {
+            const start = performance.now()
+            document.querySelector('#ask button').click()
+            return performance.now()-start
+        }'''))
         button = page.locator('#reply button').first
         actual = {'action':'clarify'}
         if button.count():
@@ -40,4 +47,5 @@ with local_server(), sync_playwright() as w:
         print('OK' if ok else 'FALLO', phrase)
         passed += ok
     print(f'Local: {passed}/{len(cases)}')
+    print(f'Mediana local {median(times):.2f} ms, máximo {max(times):.2f} ms. Coste API 0 USD.')
     assert passed == len(cases)
