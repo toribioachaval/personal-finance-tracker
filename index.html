@@ -13,12 +13,27 @@
 #aiPanel{margin-top:12px;border-top:1px solid #dde6df;padding-top:12px}
 #ai{margin-right:8px;background:#e6f6ee}
 #ai:disabled{cursor:wait;opacity:.6}
+nav{display:inline-flex;padding:4px;background:#e4ebe3;border-radius:15px;margin-top:20px}
+nav button{background:transparent;border:0;padding:9px 19px;font-weight:600}
+nav [aria-pressed=true]{background:#143f38;color:white}
+[hidden]{display:none!important}
+#bars{margin-top:14px}
+#bars .pending{color:#884b0a}
+#bars .pending+i{background:#df9745}
+#list .pending select{background:#fff3db;color:#804709}
+#matches{display:block;margin:10px 0}
+#list select{width:215px}
+#filter{max-width:100%}
+#list .row:focus-within{background:#f3faef}
+#list b{font-variant-numeric:tabular-nums}
 </style>
 <header><b>◒ &nbsp; SALDO</b><label>＋ Importar CSV<input hidden type=file multiple accept=".csv" id=files></label></header>
-<header style="margin-top:32px"><h1>Gastos</h1><div class=row><label>Desde <input type=date id=start></label><label>Hasta <input type=date id=end></label><button id=today>Este mes</button></div></header>
-<section><article class=row><div>Total del período · EUR<strong id=eur></strong></div>
+<nav aria-label="Secciones"><button id=expenses aria-pressed=true>Gastos</button><button id=invest aria-pressed=false>Inversiones</button></nav>
+<header style="margin-top:18px"><h1 id=title>Gastos</h1><div class=row><label>Desde <input type=date id=start></label><label>Hasta <input type=date id=end></label><button id=today>Este mes</button><button id=allDates>Todo el historial</button></div></header>
+<section><article class=row><div><span id=totalLabel>Total del período · EUR</span><strong id=eur></strong></div>
 <div>1 USD = <input aria-label="Tasa USD a EUR" id=rate inputmode=decimal style="width:95px"> EUR<br><span id=hint></span></div></article></section>
-<article><h2>Agregar gasto</h2>
+<button id=review hidden style="margin-top:12px;background:#fff3db;color:#73460d"></button>
+<div id=entry><article><h2>Agregar gasto</h2>
 <form id=manual>
 <div><label for=amount>Monto</label><div class=amount>
 <input id=amount inputmode=decimal required placeholder="0,00" autocomplete=off>
@@ -33,12 +48,16 @@
 <button type=button id=ai>Interpretar con OpenAI</button>
 <small id=privacy>Este botón envía la frase a OpenAI y consume saldo de API. Omití datos sensibles. «Revisar» funciona en tu navegador.</small>
 </div><div role=status id=reply></div></article>
-<article><header><h2>Por categoría</h2><small>EUR · todas las cuentas</small>
-</header><div id=bars></div></article>
-<article><h2>Movimientos del período</h2><small>Transferencias propias sin banco identificado: EUR → Revolut (interna), USD → Lead Bank (pago de tarjeta). Usamos la moneda de destino o, si falta, la de origen. «Destino por confirmar» se incluye provisionalmente en el total. Inversiones y retiros cuentan en el total. «Transferencia interna» queda fuera de los totales. Revisá las salidas sin clasificar, incluidas en el total.</small><div id=list></div></article>
-<details><summary>Formatos y límites de importación</summary><p>CSV en inglés de Revolut (Completed Date o Started Date, Description, Amount, Currency) y Wise (Date, Description, Amount, Currency). Fechas año-mes-día o día-mes-año. También se admite historial Wise con Direction, Status, Source currency, Source amount y Finished on o Created on. Se cuentan las salidas OUT o los importes negativos del extracto en EUR o USD. Se excluyen conversiones identificadas por tipo. Se omiten ingresos y estados distintos de COMPLETED. En Wise sumamos la comisión de origen al importe neto. El total incluye inversiones, retiros y transferencias pendientes de clasificar. No descuenta reembolsos. Revisá las transferencias internas. Si no hay identificador se compara la fila completa, por lo que dos filas idénticas pueden contarse una sola vez.</p></details>
+</div>
+<article><header><h2 id=breakdown>Por categoría</h2><small id=caption>EUR · todas las cuentas</small></header>
+<div id=bars></div></article>
+<article><header><h2 id=movements>Movimientos del período</h2>
+<select id=filter aria-label="Filtrar por categoría"><option value="">Todas las categorías</option></select></header>
+<small id=matches role=status></small>
+<div id=list></div></article>
+<details><summary>Formatos y límites de importación</summary><p>CSV en inglés de Revolut (Completed Date o Started Date, Description, Amount, Currency) y Wise (Date, Description, Amount, Currency). Fechas año-mes-día o día-mes-año. También se admite historial Wise con Direction, Status, Source currency, Source amount y Finished on o Created on. Se cuentan las salidas OUT o los importes negativos del extracto en EUR o USD. Se excluyen conversiones identificadas por tipo. Se omiten ingresos y estados distintos de COMPLETED. En Wise sumamos la comisión de origen al importe neto. Gastos incluye retiros y transferencias pendientes. Las transferencias internas quedan fuera. Inversiones suma los débitos de inversión por mes, con comisiones de origen incluidas. No descuenta reembolsos. Revisá las transferencias internas. Si no hay identificador se compara la fila completa, por lo que dos filas idénticas pueden contarse una sola vez.</p></details>
 <footer><button id=save>Descargar respaldo</button> <label>Restaurar respaldo<input hidden type=file id=restore accept=".json"></label></footer><small>Historial local en este navegador. Si borrás sus datos o cambiás la ubicación del archivo podés perderlo. El respaldo contiene datos sin cifrar.</small>
-<script id="categories" type="application/json">["Sin categorizar", "Alquiler", "Pagos tarjeta Santi", "Supermercado", "Restaurantes", "Transporte", "Salud", "Compras", "Otros", "Entretenimiento", "Cuidado personal", "Servicios", "Viajes", "Efectivo", "Familia", "Inversiones", "Destino por confirmar", "Transferencia interna"]</script>
+<script id="categories" type="application/json">["Sin categorizar", "Alquiler", "Pagos tarjeta Santi", "Supermercado", "Restaurantes", "Transporte", "Salud", "Compras", "Otros", "Entretenimiento", "Cuidado personal", "Servicios", "Viajes", "Efectivo", "Familia", "Deporte", "Inversiones", "Destino por confirmar", "Transferencia interna"]</script>
 <script>
 const $=id=>document.getElementById(id), key='saldo.v1', cats=JSON.parse($('categories').textContent), internal=cats.at(-1)
 const date=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'),money=(n,c)=>(n/100).toLocaleString('es-ES',{style:'currency',currency:c}),norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
@@ -53,7 +72,12 @@ function destination(text){
  if(lead)return 'Pagos tarjeta Santi'
  return ''
 }
+const investment='Inversiones'
+const sport=t=>/\bcele[\s-]*break/i.test(t)
+const rent=t=>/\bsol[\s,.-]+giuliana\b/.test(norm(t))
 const cat=s=>{
+ if(sport(s)||/\bdeportes?\b/.test(norm(s)))return 'Deporte'
+ if(rent(s))return 'Alquiler'
  if(destination(s))return destination(s)
  if(broker(s)||/inversion/.test(norm(s)))return 'Inversiones'
  if(withdrawal(s))return 'Efectivo'
@@ -65,6 +89,10 @@ function applyRules(rows){
  const names=new Set(rows.filter(x=>x.own&&x.bank==='Wise').map(x=>fullName(x.t)).filter(Boolean))
  for(const x of rows){
   if(x.edited||x.bank==='Manual')continue
+  if(sport(x.t)){x.k='Deporte';continue}
+  if(rent(x.t)&&(x.transfer||/^Wise(?:EUR|USD)TRANSFER/i.test(x.id)||/^transfer/i.test(x.t))){
+   x.k='Alquiler';continue
+  }
   const target=x.destination||destination(x.t)
   if(target){x.k=target;continue}
   if(![cats[0],'Pagos tarjeta Santi','Destino por confirmar',internal].includes(x.k))continue
@@ -103,29 +131,77 @@ function msg(s){
  $('reply').textContent=s
 }
 function put(parent,tag,t,cls=''){let e=document.createElement(tag);e.textContent=t;e.className=cls;parent.append(e);return e}
-function store(next){try{localStorage.setItem(key,JSON.stringify(next))}catch{alert('No se pudo guardar. Revisá el espacio y los permisos.');return false}data=next;msg('Guardado');draw();return true}
+async function persist(next){
+ try{localStorage.setItem(key,JSON.stringify(next));return true}
+ catch{alert('No se pudo guardar. Revisá el espacio y los permisos.');return false}
+}
+async function store(next){if(!await persist(next))return false;data=next;msg('Guardado');draw();return true}
+let investing=false
 const controls=new WeakMap()
-function change(x,k,fromList=false){
+for(const k of cats)if(k!==investment)$('filter').add(new Option(k,k))
+$('filter').onchange=()=>draw()
+function setView(value){
+ investing=value
+ $('expenses').setAttribute('aria-pressed',String(!value))
+ $('invest').setAttribute('aria-pressed',String(value))
+ $('title').textContent=value?'Inversiones':'Gastos'
+ document.title='Saldo · '+$('title').textContent
+ $('entry').hidden=value
+ $('filter').hidden=value
+ $('totalLabel').textContent=value?'Aportes del período · EUR':'Total del período · EUR'
+ $('breakdown').textContent=value?'Aportes por mes':'Por categoría'
+ $('caption').textContent=value?'EUR · débitos con comisiones dentro del rango':'EUR · todas las cuentas'
+ $('movements').textContent=value?'Detalle de aportes':'Movimientos del período'
+ msg('')
+ draw()
+}
+$('expenses').onclick=()=>setView(false)
+$('invest').onclick=()=>setView(true)
+function priority(k){return k===cats[0]?0:1}
+function rowOrder(a,b){return priority(a.k)-priority(b.k)||b.d.localeCompare(a.d)}
+function matchesFilter(x){
+ return (x.k===investment)===investing&&(investing||!$('filter').value||x.k===$('filter').value)
+}
+async function change(x,k,fromList=false){
  const control=controls.get(x)
+ const previous=x.k
+ const row=control?.closest('.row')
+ const neighbor=row?.nextElementSibling||row?.previousElementSibling
  const top=control?.getBoundingClientRect().top
  const y=window.scrollY
  const next=data.map(row=>row===x?{...x,k,edited:true}:row)
- try{localStorage.setItem(key,JSON.stringify(next))}
- catch{msg('No se pudo guardar. Revisá los permisos del navegador.');return}
+ if(!await persist(next))return
  Object.assign(x,{k,edited:true})
  if(control)control.value=k
  msg('Guardado · '+k)
  draw(true)
- if(fromList&&control){
-  control.focus({preventScroll:true})
-  window.scrollTo(0,y+control.getBoundingClientRect().top-top)
- }else{
+ // Mantener los controles existentes y mover solo la fila editada.
+ let anchor=control
+ if(row?.isConnected){
+  row.classList.toggle('pending',k===cats[0])
+  if(!matchesFilter(x)){
+   row.remove()
+   anchor=neighbor?.querySelector('select')
+  }else if(priority(previous)!==priority(k)){
+   const sorted=visible().filter(matchesFilter).sort(rowOrder)
+   const following=controls.get(sorted[sorted.indexOf(x)+1])?.closest('.row')
+   $('list').insertBefore(row,following||null)
+   anchor=neighbor?.querySelector('select')||control
+  }
+  if(!$('list').children.length)put($('list'),'p','Sin movimientos para este filtro.')
+ }
+ if(fromList&&anchor?.isConnected){
+  anchor.focus({preventScroll:true})
+  window.scrollTo(0,window.scrollY+anchor.getBoundingClientRect().top-top)
+ }else if(!fromList){
   $('phrase').focus({preventScroll:true})
   window.scrollTo(0,y)
  }
 }
 function draw(summaryOnly=false){
-let rows=visible(),bars=$('bars'),list=$('list');bars.replaceChildren();if(!summaryOnly)list.replaceChildren()
+$('matches').textContent=''
+$('review').hidden=true
+let rows=visible().filter(x=>(x.k===investment)===investing),bars=$('bars'),list=$('list');bars.replaceChildren();if(!summaryOnly)list.replaceChildren()
 const rate=$('rate').value.trim().replace(',','.')
 const valid=/^\d{1,3}(\.\d{1,6})?$/.test(rate)&&Number(rate)>0
 $('hint').textContent=valid?(rate==='0.92'?'Tasa de ejemplo · editable':'Tasa manual para todo el período'):'Ingresá una tasa positiva de hasta 6 decimales'
@@ -143,24 +219,48 @@ let sum=0
 for(const x of rows){
  if(x.k===internal)continue
  const n=euros(x)
- totals.set(x.k,(totals.get(x.k)||0)+n)
+ const group=investing?x.d.slice(0,7):x.k
+ totals.set(group,(totals.get(group)||0)+n)
  sum+=n
 }
 $('eur').textContent=money(sum,'EUR')
-if(!sum)put(bars,'p','Sin gastos en este período.')
-else for(const [k,n] of [...totals].sort((a,b)=>b[1]-a[1])){
- const r=put(bars,'div','','row')
- put(r,'span',k)
- put(r,'b',money(n,'EUR')+' · '+Math.round(n*100/sum)+'%')
- put(bars,'i','').style.width=n*100/sum+'%'
+const ordered=[...totals].sort(([a,n],[b,m])=>investing?b.localeCompare(a):priority(a)-priority(b)||m-n)
+const scale=investing?Math.max(1,...totals.values()):sum
+if(!sum)put(bars,'p',investing?'Sin aportes en este período.':'Sin gastos en este período.')
+else for(const [k,n] of ordered){
+ const r=put(bars,'div','',k===cats[0]?'row pending':'row')
+ const label=investing?months[Number(k.slice(5))-1]+' '+k.slice(0,4):k
+ put(r,'span',label)
+ put(r,'b',money(n,'EUR')+(investing?'':' · '+Math.round(n*100/sum)+'%'))
+ put(bars,'i','').style.width=n*100/scale+'%'
 }
+const pending=rows.filter(x=>x.k===cats[0]).length
+$('review').hidden=investing||!pending
+$('review').textContent='Revisar sin categorizar ('+pending+') ↓'
+const filtered=rows.filter(matchesFilter)
+$('matches').textContent=filtered.length+' de '+rows.length+' movimientos'+
+ (!investing&&$('filter').value?' · El filtro solo afecta a esta lista.':'')
 if(summaryOnly)return
-if(!rows.length)put(list,'p','Importá un CSV o escribí tu primer gasto.')
-for(let x of rows.sort((a,b)=>b.d.localeCompare(a.d))){let r=put(list,'div','','row');put(r,'small',labelDate(x.d)+' · '+x.bank);put(r,'span',x.t+(x.fee?' · Comisión incluida '+money(x.fee,x.c):''));put(r,'b',money(euros(x),'EUR')+(x.c==='USD'?' ('+money(x.n,x.c)+')':''));let s=put(r,'select','');s.setAttribute('aria-label','Categoría de '+x.t);cats.forEach(k=>s.add(new Option(k,k)));controls.set(x,s);s.value=x.k;s.onchange=()=>{let k=s.value;s.value=x.k;change(x,k,true)}}
+if(!filtered.length)put(list,'p',rows.length?'Sin movimientos para este filtro.':'Sin movimientos en este período.')
+for(let x of filtered.sort(rowOrder)){let r=put(list,'div','',x.k===cats[0]?'row pending':'row');put(r,'small',labelDate(x.d)+' · '+x.bank);put(r,'span',x.t+(x.fee?' · Comisión incluida '+money(x.fee,x.c):''));put(r,'b',money(euros(x),'EUR')+(x.c==='USD'?' ('+money(x.n,x.c)+')':''));let s=put(r,'select','');s.setAttribute('aria-label','Categoría de '+x.t);cats.forEach(k=>s.add(new Option(k,k)));controls.set(x,s);s.value=x.k;s.onchange=()=>{let k=s.value;s.value=x.k;change(x,k,true)}}
 }
 $('rate').value='0.92'
 try{$('rate').value=localStorage.getItem(key+'.rate')||'0.92'}catch{}
 for(const id of ['start','end','rate'])$(id).oninput=()=>{msg('');draw()}
+$('review').onclick=()=>{
+ $('filter').value=cats[0]
+ draw()
+ $('filter').focus({preventScroll:true})
+ $('movements').scrollIntoView({block:'start'})
+}
+$('allDates').onclick=()=>{
+ if(!data.length)return
+ const dates=data.map(x=>x.d).sort()
+ showMonth(dates.at(-1))
+ $('start').value=dates[0].slice(0,7)+'-01'
+ msg('')
+ draw()
+}
 $('today').onclick=()=>{showMonth(date(new Date));msg('');draw()}
 function validDate(d){return /^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(Date.parse(d))&&new Date(d).toISOString().startsWith(d)}
 $('when').value=date(new Date())
@@ -171,7 +271,7 @@ $('manual').oninput=()=>{
  $('receipt').textContent=''
  $('amount').setCustomValidity('')
 }
-$('manual').onsubmit=e=>{
+$('manual').onsubmit=async e=>{
  e.preventDefault()
  const amount=$('amount'),raw=amount.value.trim()
  const n=Math.round(Number(raw.replace(',','.'))*100)
@@ -184,8 +284,10 @@ $('manual').onsubmit=e=>{
  if(!validDate(d))return $('receipt').textContent='Revisá la fecha.'
  const x={d,k,c,n,t:k,bank:'Manual',id:crypto.randomUUID()}
  const outside=!inRange(d)
- if(!store([...data,x]))return
- if(outside){showMonth(d);draw()}
+ if(!await store([...data,x]))return
+ if(outside)showMonth(d)
+ if(k===investment)setView(true)
+ else if(outside)draw()
  msg('')
  $('receipt').textContent='Guardado · '+money(n,c)+' · '+k+' · '+d+(outside?' · Se muestra el mes del gasto.':'')
  amount.value=''
@@ -204,7 +306,7 @@ if(m){
  const query=clean(m[1]).replace(/^(?:lo de |el |la )?(?:(?:categoria del |categoria de )?gasto (?:de |en |del )?|(?:transferencia|pago) (?:que hice )?a |transferi a )?/,'').trim()
  const target=clean(m[2]).replace(/^(?:la )?categoria /,'')
  const k=destination(target)||cats.find(c=>norm(c)===target)||cat(target)
- const a=visible().filter(x=>query&&(' '+clean(x.t)+' ').includes(' '+query+' '))
+ const a=visible().filter(x=>x.k!==investment&&query&&(' '+clean(x.t)+' ').includes(' '+query+' '))
  if(!a.length)return msg('No encontré ese nombre en el período. Probá con la descripción del movimiento.')
  if(k===cats[0]&&target!=='sin categorizar')return msg('Elegí una categoría: '+cats.join(', '))
 
@@ -255,10 +357,12 @@ previewExpense(x)
 function previewExpense(x){
  const {d,t,k,n,c}=x
  msg(['Sumar gasto',labelDate(d),t,k,money(n,c)].join(' · '))
- put($('reply'),'button','Confirmar gasto').onclick=()=>{
+ put($('reply'),'button','Confirmar gasto').onclick=async()=>{
   const outside=!inRange(d)
-  if(store([...data,x])){
-   if(outside){showMonth(d);draw()}
+  if(await store([...data,x])){
+   if(outside)showMonth(d)
+   if(k===investment)setView(true)
+   else if(outside)draw()
    $('phrase').value=''
   }
  }
@@ -280,7 +384,7 @@ function reviewProposal(p){
  if(p.action!=='recategorize')return msg('Revisá la fecha y el monto.')
  const clean=value=>' '+norm(value).replace(/[^a-z0-9]+/g,' ').trim()+' '
  const query=clean(t)
- const matches=visible().filter(x=>query.trim()&&clean(x.t).includes(query)&&
+ const matches=visible().filter(x=>x.k!==investment&&query.trim()&&clean(x.t).includes(query)&&
   (!d||x.d.startsWith(d))&&(p.amount===null||(x.n===n&&x.c===c)))
  if(!matches.length)return msg('Sin coincidencias. Revisá la descripción y las fechas seleccionadas.')
  if(matches.length>20)return msg('Hay más de 20 coincidencias. Precisá el nombre o acotá las fechas.')
@@ -401,7 +505,7 @@ if(history&&!get('source amount (before fees)')&&!get('source amount')&&get('sou
 }
 ids.add(id)
 
-next.push({d,c,t,n:Math.round(Math.abs(amount)*100)+fee,bank,id,k,own,fee,atm,targetCurrency,destination:bankRule})
+next.push({d,c,t,n:Math.round(Math.abs(amount)*100)+fee,bank,id,k,own,fee,atm,transfer,targetCurrency,destination:bankRule})
 if(!first||d<first)first=d
 if(d>last)last=d
 }}}catch(err){return msg(err.message)}
@@ -410,7 +514,7 @@ selfCount=next.slice(data.length).filter(x=>x.k==='Pagos tarjeta Santi').length
 let n=next.length-data.length,report=n+' salidas nuevas · '+dup+' duplicadas · '+skip+' excluidas · '+rejected+' con errores · '+selfCount+' pagos de tarjeta'
 if(updated)report+=' · '+updated+' destinos actualizados'
 if((n||updated)&&confirm(report+'. ¿Importar?')){
- if(store(next)){
+ if(await store(next)){
   if(n){$('start').value=first;$('end').value=last;draw()}
   msg(report)
  }
@@ -419,6 +523,6 @@ else msg('Sin cambios. '+report)
 }
 $('save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='saldo.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 $('restore').onchange=async e=>{try{let a=JSON.parse(await e.target.files[0].text());if(!Array.isArray(a)||!a.length||!a.every(x=>['d','id','bank','t'].every(k=>typeof x[k]==='string')&&(validDate(x.d)||isMonth(x.d))&&cats.includes(x.k)&&Number.isSafeInteger(x.n)&&x.n>0&&['EUR','USD'].includes(x.c)))throw Error()
-if(confirm('¿Reemplazar todo el historial por '+a.length+' registros?'))store(applyRules(a))}catch{msg('Respaldo inválido')}e.target.value=''}
+if(confirm('¿Reemplazar todo el historial por '+a.length+' registros?')&&await store(applyRules(a)))$('allDates').click()}catch{msg('Respaldo inválido')}e.target.value=''}
 draw()
 </script></html>

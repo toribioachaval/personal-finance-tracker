@@ -47,7 +47,7 @@ with local_server(), sync_playwright() as w:
  source.wait_for_selector('#list select')
  assert source.inner_text('#eur').startswith('1136,00')
  source.set_input_files('#files',examples)
- source.wait_for_function("document.querySelector('#reply').textContent.includes('Sin cambios')")
+ source.locator('#reply').filter(has_text='Sin cambios').wait_for()
  assert source.locator('#list select').count()==4
  source.fill('#phrase','La transferencia a Sol fue por el alquiler')
  source.click('#ask button');source.click('#reply button')
@@ -58,7 +58,7 @@ with local_server(), sync_playwright() as w:
  restored.goto(url)
  restored.on('dialog',lambda dialog:dialog.accept())
  restored.set_input_files('#restore',download.value.path())
- restored.wait_for_function("document.querySelector('#reply').textContent.includes('Guardado')")
+ restored.wait_for_selector('#list .row')
  restored.fill('#start','2026-02-01');restored.fill('#end','2026-03-31')
  assert restored.inner_text('#eur').startswith('1136,00')
  assert 'Alquiler' in restored.inner_text('#bars')
